@@ -1,36 +1,74 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Stock Vault 📈
+> **Long-Term Equity Accountability Ledgers & Narrative Drift Logs**
 
-## Getting Started
+Stock Vault is a clean, modern web application designed for long-term equity investors to track, audit, and analyze companies. Instead of managing complex databases, Stock Vault dynamically parses standard human-readable Markdown files and folders, turning them into high-density dashboards, interactive charts, and KPI tracking scoreboards.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## 🚀 Key Features
+
+*   📊 **Financial Database & Charts**: Extracts metrics dynamically from simple markdown tables (e.g., Revenue, margins) and plots them in interactive trend charts (via Recharts).
+*   🎯 **Strategic Drift & Warning Tracker**: Highlights "Avoidance Criteria" and structural shifts in a business narrative before they show up in yearly reports.
+*   ⚡ **Growth Triggers Thesis**: Displays a conviction scoreboard with classification badges (High Conviction, Medium Conviction, Optionality) for key milestones.
+*   📓 **Investment Memos**: Seamlessly parses and displays side-by-side Bull Case and Bear Case memos.
+*   📂 **Dual-Engine Data Integration**:
+    *   **Local Fallback Mode** (Development): Automatically scans and reads folders and markdown files directly from your local filesystem.
+    *   **Google Drive Mode** (Production): Syncs with a specified Google Drive folder, fetching notes dynamically.
+*   🔐 **Secure Access**: Protected by Google OAuth (NextAuth) and secured via a strict whitelist of email addresses (`ALLOWED_EMAILS`).
+
+---
+
+## 📁 Expected Stock Folder Structure
+
+Stock Vault looks for directories named after stock tickers (e.g., `Sansera`, `PVRINOX`) containing the following optional files:
+
+```text
+📁 stock-analysis/ (Parent Workspace)
+├── 📁 web-app/            # The web dashboard code (this repository)
+└── 📁 TickerName/         # e.g., PVRINOX, Sansera
+    ├── ledger.md          # Contains quarterly financial metrics tables & drifts
+    ├── growth_triggers.md # Snapshot, conviction milestones & scoreboard
+    ├── industry_primer.md # Sector & archetype metadata
+    ├── bull_case_memo.md  # Investment thesis narrative
+    ├── bear_case_memo.md  # Risks and counter-thesis narrative
+    └── *.pdf              # Quarterly investor presentations / concalls
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+---
 
-You can start editing the page by modifying `app/page.js`. The page auto-updates as you edit the file.
+## 🛠️ Setup & Local Running Instructions
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 1. Configure the Environment
+Create a `.env.local` file inside the `web-app` folder (you can use `.env.example` as a template):
 
-## Learn More
+```ini
+# Gmail account whitelisted for login
+ALLOWED_EMAILS=your.gmail@gmail.com
 
-To learn more about Next.js, take a look at the following resources:
+# 32-character secret string (e.g. openssl rand -base64 32)
+NEXTAUTH_SECRET=your_32_character_secret_key_goes_here
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# Local Development URL
+NEXTAUTH_URL=http://localhost:3000
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 2. Run the Development Server
+Install dependencies and boot up the development server:
 
-## Deploy on Vercel
+```powershell
+npm install
+npm run dev
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Open [http://localhost:3000](http://localhost:3000) in your browser. 
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> [!NOTE]
+> When running in local development mode without Google Drive credentials set, the app will run in **Local Mode**. It will automatically scan the parent directory for stock folders on your local machine.
+
+---
+
+## 🌐 Deploying to Production
+For deployment (such as Google Cloud Run):
+1. Configure a **Google Cloud Platform Service Account** with Read Access to your Google Drive.
+2. Share your master Google Drive folder with the Service Account email.
+3. Configure the GCP keys inside `GOOGLE_APPLICATION_CREDENTIALS_JSON` and set your master folder ID in `GOOGLE_DRIVE_FOLDER_ID` environment variables on your server.
