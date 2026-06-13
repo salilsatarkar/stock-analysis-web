@@ -202,3 +202,40 @@ export async function getFileStream(fileId, folderId = "") {
   }, { responseType: "stream" });
   return response.data;
 }
+
+/**
+ * Reads the content of 000_Stock_Vault_MOC.md from the local filesystem or Google Drive.
+ */
+export async function getMocContent() {
+  const drive = getDriveInstance();
+  const rootFolderId = process.env.GOOGLE_DRIVE_FOLDER_ID;
+
+  if (!drive || !rootFolderId) {
+    const workspacePath = getLocalWorkspacePath();
+    const filePath = path.join(workspacePath, "000_Stock_Vault_MOC.md");
+    if (!fs.existsSync(filePath)) {
+      return null;
+    }
+    return fs.readFileSync(filePath, "utf-8");
+  }
+
+  // Google Drive mode
+  try {
+    const searchResponse = await drive.files.list({
+      q: `'${rootFolderId}' in parents and name = '000_Stock_Vault_MOC.md' and trashed = false`,
+      fields: "files(id)",
+    });
+    const files = searchResponse.data.files || [];
+    if (files.length === 0) return null;
+    
+    const response = await drive.files.get({
+      fileId: files[0].id,
+      alt: "media",
+    }, { responseType: "text" });
+    return response.data;
+  } catch (err) {
+    console.warn("Error fetching MOC from Google Drive:", err.message);
+    return null;
+  }
+}
+

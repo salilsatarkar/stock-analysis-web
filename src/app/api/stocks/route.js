@@ -1,7 +1,8 @@
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { NextResponse } from "next/server";
-import { listStockFolders } from "@/services/driveService";
+import { listStockFolders, getMocContent } from "@/services/driveService";
+import { parseMocFile } from "@/services/parserService";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
@@ -14,11 +15,19 @@ export async function GET() {
   }
 
   try {
+    const mocText = await getMocContent();
+    const categories = parseMocFile(mocText);
+    
+    if (categories && categories.length > 0) {
+      return NextResponse.json({ isCategorized: true, categories });
+    }
+
+    // Fallback if MOC doesn't exist or has no stocks
     const folders = await listStockFolders();
-    // Return all folders found
-    return NextResponse.json(folders);
+    return NextResponse.json({ isCategorized: false, stocks: folders });
   } catch (error) {
     console.error("API error listing stocks:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 }
+

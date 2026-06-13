@@ -368,3 +368,82 @@ export function parseGrowthTriggers(markdownText) {
   return sections;
 }
 
+/**
+ * Parses the 000_Stock_Vault_MOC.md file to extract stock categories, display names, and archetypes.
+ */
+export function parseMocFile(mocText) {
+  if (!mocText) return [];
+
+  const lines = mocText.split("\n");
+  const categories = [];
+  let currentCategory = null;
+  let inTable = false;
+
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i].trim();
+    
+    // Strip blockquote characters for callouts
+    if (line.startsWith(">")) {
+      line = line.substring(1).trim();
+    }
+
+    // Detect heading (e.g. ## 🏥 Healthcare, Pharma & Life Sciences)
+    if (line.startsWith("## ")) {
+      const title = line.replace("## ", "").trim();
+      // Ignore Templates & Rules or How to Add a New Stock sections
+      if (title.toLowerCase().includes("templates") || title.toLowerCase().includes("how to add")) {
+        currentCategory = null;
+        continue;
+      }
+      
+      currentCategory = {
+        name: title,
+        stocks: []
+      };
+      categories.push(currentCategory);
+      inTable = false;
+      continue;
+    }
+
+    // Detect if we are in a table
+    if (line.startsWith("|")) {
+      if (line.includes("Ticker / Company") || line.includes("---")) {
+        // Header or separator row
+        inTable = true;
+        continue;
+      }
+
+      if (inTable && currentCategory) {
+        // Split cell values
+        const cells = line.split("|").map(c => c.trim()).filter((_, idx, arr) => idx > 0 && idx < arr.length - 1);
+        if (cells.length >= 2) {
+          const companyCell = cells[0];
+          const archetypeCell = cells[1];
+
+          const displayMatch = companyCell.match(/\*\*(.*?)\*\*/);
+          const tickerMatch = companyCell.match(/`(.*?)`/);
+
+          if (tickerMatch) {
+            const displayName = displayMatch ? displayMatch[1] : tickerMatch[1];
+            const tickerName = tickerMatch[1];
+            
+            currentCategory.stocks.push({
+              id: tickerName,
+              name: tickerName,
+              displayName: displayName,
+              archetype: archetypeCell
+            });
+          }
+        }
+      }
+    } else {
+      // If line doesn't start with | and we were in table, we might have exited it
+      if (line === "") {
+        inTable = false;
+      }
+    }
+  }
+
+  return categories.filter(c => c.stocks.length > 0);
+}
+

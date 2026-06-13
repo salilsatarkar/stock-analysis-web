@@ -62,7 +62,7 @@ function SignInForm() {
         Sign in with Google
       </button>
 
-      <div style={{ marginTop: "24px", fontSize: "0.75rem", color: "var(--text-muted)", lineHeight: "1.4" }}>
+      <div style={{ marginTop: "24px", fontSize: "0.75rem", color: "var(--text-secondary)", lineHeight: "1.4" }}>
         🔓 Access is strictly restricted. Only pre-authorized Google Accounts will be granted access token sessions.
       </div>
     </div>
