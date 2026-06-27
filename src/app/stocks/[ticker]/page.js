@@ -3,6 +3,7 @@
 import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import Script from "next/script";
 import { 
   ArrowLeft, 
   TrendingUp, 
@@ -25,6 +26,71 @@ import {
   ResponsiveContainer 
 } from "recharts";
 
+const Mermaid = ({ chartCode, mermaidReady }) => {
+  const [svg, setSvg] = useState("");
+  const [error, setError] = useState(null);
+  const elementId = "mermaid-" + Math.random().toString(36).substring(2, 11);
+
+  useEffect(() => {
+    let isCancelled = false;
+    
+    const renderDiagram = async () => {
+      if (typeof window === "undefined" || !window.mermaid || !mermaidReady) {
+        return;
+      }
+
+      try {
+        const { svg: svgCode } = await window.mermaid.render(elementId, chartCode);
+        if (!isCancelled) {
+          setSvg(svgCode);
+          setError(null);
+        }
+      } catch (err) {
+        console.error("Mermaid compilation error:", err);
+        if (!isCancelled) {
+          setError(err.message || "Failed to parse diagram syntax");
+        }
+      }
+    };
+
+    renderDiagram();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [chartCode, mermaidReady]);
+
+  if (error) {
+    return (
+      <pre style={{ background: "rgba(220, 38, 38, 0.1)", border: "1px solid var(--danger)", padding: "12px", borderRadius: "8px", color: "var(--danger)", fontSize: "0.85rem", overflowX: "auto", width: "100%" }}>
+        <code>{error}</code>
+      </pre>
+    );
+  }
+
+  if (!svg) {
+    return (
+      <div style={{ display: "flex", justifyContent: "center", padding: "20px", width: "100%" }}>
+        <div style={{ width: "20px", height: "20px", border: "2px solid rgba(255,255,255,0.1)", borderTop: "2px solid var(--primary)", borderRadius: "50%", animation: "spin 1s linear infinite" }}></div>
+        <style>{`
+          @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+          }
+        `}</style>
+      </div>
+    );
+  }
+
+  return (
+    <div 
+      className="mermaid-svg-container"
+      dangerouslySetInnerHTML={{ __html: svg }} 
+      style={{ display: "flex", justifyContent: "center", width: "100%", overflowX: "auto" }}
+    />
+  );
+};
+
 export default function StockDetail({ params }) {
   const { ticker } = use(params);
   
@@ -35,9 +101,13 @@ export default function StockDetail({ params }) {
   const [selectedMetric, setSelectedMetric] = useState("");
   const [chartKeys, setChartKeys] = useState([]);
   const [mounted, setMounted] = useState(false);
+  const [mermaidReady, setMermaidReady] = useState(false);
 
   useEffect(() => {
     setMounted(true);
+    if (typeof window !== "undefined" && window.mermaid) {
+      setMermaidReady(true);
+    }
     
     async function fetchStockDetail() {
       try {
@@ -66,6 +136,8 @@ export default function StockDetail({ params }) {
     
     fetchStockDetail();
   }, [ticker]);
+
+
 
   const stripBold = (text) => {
     if (typeof text !== "string") return text;
@@ -292,6 +364,18 @@ export default function StockDetail({ params }) {
               </ul>
             )}
 
+            {section.codeBlocks && section.codeBlocks.map((code, cIdx) => (
+              <pre key={cIdx} style={{ background: "rgba(0, 0, 0, 0.3)", padding: "12px", borderRadius: "8px", overflowX: "auto", fontSize: "0.85rem", color: "#e2e8f0", border: "1px solid var(--card-border)", marginBottom: "16px", fontFamily: "monospace" }}>
+                <code>{code}</code>
+              </pre>
+            ))}
+
+            {section.mermaids && section.mermaids.map((mermaidCode, mIdx) => (
+              <div key={mIdx} className="mermaid-container" style={{ margin: "20px 0", background: "rgba(17, 24, 39, 0.4)", padding: "20px", borderRadius: "12px", border: "1px solid rgba(255, 255, 255, 0.05)", display: "flex", justifyContent: "center", width: "100%" }}>
+                <Mermaid chartCode={mermaidCode} mermaidReady={mermaidReady} />
+              </div>
+            ))}
+
             {section.tables.map((table, tIdx) => (
               <div key={tIdx} className="table-container" style={{ marginBottom: "16px" }}>
                 <table>
@@ -312,6 +396,101 @@ export default function StockDetail({ params }) {
                           return (
                             <td key={cIdx} style={isFirstCol ? { fontWeight: "600" } : {}}>
                               {isBadgeCol ? renderTrendCell(val) : renderMarkdown(val)}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderValuationFramework = () => {
+    if (!stockData || !stockData.valuationData) {
+      return (
+        <div className="panel" style={{ textAlign: "center", padding: "40px" }}>
+          <TrendingUp size={48} style={{ color: "var(--text-secondary)", marginBottom: "16px", opacity: 0.5 }} />
+          <h3 style={{ color: "white", marginBottom: "8px" }}>Valuation Data is Not Available</h3>
+          <p style={{ color: "var(--text-secondary)", maxWidth: "500px", margin: "0 auto" }}>
+            Valuation data is not available for this stock.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="panel valuation-view">
+        <div className="panel-title" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          <TrendingUp size={20} style={{ color: "var(--accent)" }} />
+          <span>valuation_framework.md Document Viewer</span>
+        </div>
+        
+        {stockData.valuationData.map((section, sIdx) => (
+          <div key={sIdx} style={{ marginBottom: "28px" }}>
+            <h3 style={{ 
+              fontSize: section.level === 1 ? "1.5rem" : section.level === 2 ? "1.25rem" : "1.1rem", 
+              color: "var(--primary)", 
+              borderBottom: section.level === 1 ? "1px solid var(--card-border)" : "none",
+              paddingBottom: section.level === 1 ? "6px" : "0",
+              marginTop: "20px",
+              marginBottom: "12px"
+            }}>
+              {section.title}
+            </h3>
+
+            {section.content.map((p, pIdx) => (
+              <p key={pIdx} style={{ fontSize: "0.95rem", color: "var(--text-secondary)", marginBottom: "10px" }}>
+                {renderMarkdown(p)}
+              </p>
+            ))}
+
+            {section.bullets.length > 0 && (
+              <ul style={{ marginBottom: "16px", paddingLeft: "20px" }}>
+                {section.bullets.map((b, bIdx) => (
+                  <li key={bIdx} style={{ fontSize: "0.95rem", color: "var(--text-secondary)", marginBottom: "6px" }}>
+                    {renderMarkdown(b)}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {section.codeBlocks && section.codeBlocks.map((code, cIdx) => (
+              <pre key={cIdx} style={{ background: "rgba(0, 0, 0, 0.3)", padding: "12px", borderRadius: "8px", overflowX: "auto", fontSize: "0.85rem", color: "#e2e8f0", border: "1px solid var(--card-border)", marginBottom: "16px", fontFamily: "monospace" }}>
+                <code>{code}</code>
+              </pre>
+            ))}
+
+            {section.mermaids && section.mermaids.map((mermaidCode, mIdx) => (
+              <div key={mIdx} className="mermaid-container" style={{ margin: "20px 0", background: "rgba(17, 24, 39, 0.4)", padding: "20px", borderRadius: "12px", border: "1px solid rgba(255, 255, 255, 0.05)", display: "flex", justifyContent: "center", width: "100%" }}>
+                <Mermaid chartCode={mermaidCode} mermaidReady={mermaidReady} />
+              </div>
+            ))}
+
+            {section.tables.map((table, tIdx) => (
+              <div key={tIdx} className="table-container" style={{ marginBottom: "16px" }}>
+                <table>
+                  <thead>
+                    <tr>
+                      {table.headers.map((h, i) => (
+                        <th key={i}>{renderHeader(h)}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {table.rows.map((row, rIdx) => (
+                      <tr key={rIdx}>
+                        {table.headers.map((h, cIdx) => {
+                          const val = row[h];
+                          const isFirstCol = cIdx === 0;
+                          return (
+                            <td key={cIdx} style={isFirstCol ? { fontWeight: "600" } : {}}>
+                              {renderMarkdown(val)}
                             </td>
                           );
                         })}
@@ -672,6 +851,9 @@ export default function StockDetail({ params }) {
               <button onClick={() => setActiveTab("kpis")} className={`nav-tab ${activeTab === "kpis" ? "active" : ""}`}>
                 <Activity size={16} /> KPI Tracker
               </button>
+              <button onClick={() => setActiveTab("valuation")} className={`nav-tab ${activeTab === "valuation" ? "active" : ""}`}>
+                <TrendingUp size={16} /> Valuation
+              </button>
               <button onClick={() => setActiveTab("ledger")} className={`nav-tab ${activeTab === "ledger" ? "active" : ""}`}>
                 <Layers size={16} /> Read Ledger
               </button>
@@ -968,6 +1150,13 @@ export default function StockDetail({ params }) {
               </div>
             )}
 
+            {/* View: VALUATION */}
+            {activeTab === "valuation" && (
+              <div className="dashboard-view active">
+                {renderValuationFramework()}
+              </div>
+            )}
+
             {/* View 5: LEDGER */}
             {activeTab === "ledger" && (
               <div className="dashboard-view active">
@@ -983,6 +1172,22 @@ export default function StockDetail({ params }) {
             )}
           </div>
         )}
+        <Script 
+          src="https://cdn.jsdelivr.net/npm/mermaid@10.9.0/dist/mermaid.min.js"
+          strategy="afterInteractive"
+          onLoad={() => {
+            try {
+              window.mermaid.initialize({
+                startOnLoad: false,
+                theme: "dark",
+                securityLevel: "loose"
+              });
+              window.mermaid.contentLoaded();
+            } catch (err) {
+              console.error("Failed to initialize mermaid CDN:", err);
+            }
+          }}
+        />
       </div>
     </div>
   );

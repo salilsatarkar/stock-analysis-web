@@ -36,6 +36,7 @@ export async function GET(request, { params }) {
     const bullFile = files.find(f => f.name.toLowerCase() === "bull_case_memo.md");
     const bearFile = files.find(f => f.name.toLowerCase() === "bear_case_memo.md");
     const growthTriggersFile = files.find(f => f.name.toLowerCase() === "growth_triggers.md");
+    const valuationFile = files.find(f => f.name.toLowerCase() === "valuation_framework.md" || f.name.toLowerCase() === "valuation_approach.md");
 
     let metadata = { sector: "Unknown", archetype: "N/A", framework: "Techno-Funda" };
     let ledgerSections = [];
@@ -45,21 +46,73 @@ export async function GET(request, { params }) {
     let bullCase = null;
     let bearCase = null;
     let growthTriggers = null;
+    let valuationData = null;
 
-    // 2. Fetch and parse Industry Primer (for Sector/Archetype)
+    // 2. Fetch all file content in parallel using Promise.all to optimize load times
+    const fetchPromises = [];
+    const fileKeys = [];
+
     if (primerFile) {
+      fetchPromises.push(getFileContent(primerFile.id, ticker).catch(err => {
+        console.error("Error fetching primer for " + ticker + ":", err);
+        return null;
+      }));
+      fileKeys.push("primer");
+    }
+    if (ledgerFile) {
+      fetchPromises.push(getFileContent(ledgerFile.id, ticker).catch(err => {
+        console.error("Error fetching ledger for " + ticker + ":", err);
+        return null;
+      }));
+      fileKeys.push("ledger");
+    }
+    if (bullFile) {
+      fetchPromises.push(getFileContent(bullFile.id, ticker).catch(err => {
+        console.error("Error fetching bull case for " + ticker + ":", err);
+        return null;
+      }));
+      fileKeys.push("bull");
+    }
+    if (bearFile) {
+      fetchPromises.push(getFileContent(bearFile.id, ticker).catch(err => {
+        console.error("Error fetching bear case for " + ticker + ":", err);
+        return null;
+      }));
+      fileKeys.push("bear");
+    }
+    if (growthTriggersFile) {
+      fetchPromises.push(getFileContent(growthTriggersFile.id, ticker).catch(err => {
+        console.error("Error fetching growth triggers for " + ticker + ":", err);
+        return null;
+      }));
+      fileKeys.push("growthTriggers");
+    }
+    if (valuationFile) {
+      fetchPromises.push(getFileContent(valuationFile.id, ticker).catch(err => {
+        console.error("Error fetching valuation for " + ticker + ":", err);
+        return null;
+      }));
+      fileKeys.push("valuation");
+    }
+
+    const fetchedContents = await Promise.all(fetchPromises);
+    const contentMap = {};
+    fileKeys.forEach((key, index) => {
+      contentMap[key] = fetchedContents[index];
+    });
+
+    // 3. Parse fetched contents
+    if (contentMap.primer) {
       try {
-        const primerText = await getFileContent(primerFile.id, ticker);
-        metadata = parseIndustryPrimerMetadata(primerText);
+        metadata = parseIndustryPrimerMetadata(contentMap.primer);
       } catch (err) {
         console.error("Error parsing primer for " + ticker + ":", err);
       }
     }
 
-    // 3. Fetch and parse Ledger
-    if (ledgerFile) {
+    if (contentMap.ledger) {
       try {
-        const ledgerText = await getFileContent(ledgerFile.id, ticker);
+        const ledgerText = contentMap.ledger;
         ledgerSections = parseMarkdownSections(ledgerText);
         
         // Find metrics tracker table (usually in the first section or has headers like Q1/Q2/Q3/Q4)
@@ -90,31 +143,35 @@ export async function GET(request, { params }) {
       }
     }
 
-    // 4. Fetch and parse Bull/Bear memos
-    if (bullFile) {
+    if (contentMap.bull) {
       try {
-        const text = await getFileContent(bullFile.id, ticker);
-        bullCase = parseMarkdownSections(text);
+        bullCase = parseMarkdownSections(contentMap.bull);
       } catch (err) {
         console.error("Error parsing bull case for " + ticker + ":", err);
       }
     }
-    
-    if (bearFile) {
+
+    if (contentMap.bear) {
       try {
-        const text = await getFileContent(bearFile.id, ticker);
-        bearCase = parseMarkdownSections(text);
+        bearCase = parseMarkdownSections(contentMap.bear);
       } catch (err) {
         console.error("Error parsing bear case for " + ticker + ":", err);
       }
     }
 
-    if (growthTriggersFile) {
+    if (contentMap.growthTriggers) {
       try {
-        const text = await getFileContent(growthTriggersFile.id, ticker);
-        growthTriggers = parseGrowthTriggers(text);
+        growthTriggers = parseGrowthTriggers(contentMap.growthTriggers);
       } catch (err) {
         console.error("Error parsing growth triggers for " + ticker + ":", err);
+      }
+    }
+
+    if (contentMap.valuation) {
+      try {
+        valuationData = parseMarkdownSections(contentMap.valuation);
+      } catch (err) {
+        console.error("Error parsing valuation for " + ticker + ":", err);
       }
     }
 
@@ -131,7 +188,8 @@ export async function GET(request, { params }) {
       chartData,
       bullCase,
       bearCase,
-      growthTriggers
+      growthTriggers,
+      valuationData
     });
 
   } catch (error) {

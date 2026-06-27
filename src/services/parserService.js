@@ -49,7 +49,9 @@ export function parseMarkdownSections(markdownText) {
     level: 2,
     content: [],
     bullets: [],
-    tables: []
+    tables: [],
+    mermaids: [],
+    codeBlocks: []
   };
 
   let i = 0;
@@ -60,7 +62,13 @@ export function parseMarkdownSections(markdownText) {
     const headingMatch = line.match(/^(#{1,6})\s+(.*)$/);
     if (headingMatch) {
       // Save previous section if it has content
-      if (currentSection.content.length > 0 || currentSection.bullets.length > 0 || currentSection.tables.length > 0) {
+      if (
+        currentSection.content.length > 0 || 
+        currentSection.bullets.length > 0 || 
+        currentSection.tables.length > 0 ||
+        currentSection.mermaids.length > 0 ||
+        currentSection.codeBlocks.length > 0
+      ) {
         sections.push(currentSection);
       }
 
@@ -69,9 +77,31 @@ export function parseMarkdownSections(markdownText) {
         level: headingMatch[1].length,
         content: [],
         bullets: [],
-        tables: []
+        tables: [],
+        mermaids: [],
+        codeBlocks: []
       };
       i++;
+      continue;
+    }
+
+    // Check for code blocks / mermaid diagrams
+    if (line.startsWith("```")) {
+      const isMermaid = line.startsWith("```mermaid");
+      const codeLines = [];
+      i++; // skip opening backticks
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]); // retain original line indentation
+        i++;
+      }
+      i++; // skip closing backticks
+      
+      const codeText = codeLines.join("\n");
+      if (isMermaid) {
+        currentSection.mermaids.push(codeText);
+      } else {
+        currentSection.codeBlocks.push(codeText);
+      }
       continue;
     }
 
@@ -102,7 +132,13 @@ export function parseMarkdownSections(markdownText) {
   }
 
   // Push final section
-  if (currentSection.content.length > 0 || currentSection.bullets.length > 0 || currentSection.tables.length > 0) {
+  if (
+    currentSection.content.length > 0 || 
+    currentSection.bullets.length > 0 || 
+    currentSection.tables.length > 0 ||
+    currentSection.mermaids.length > 0 ||
+    currentSection.codeBlocks.length > 0
+  ) {
     sections.push(currentSection);
   }
 

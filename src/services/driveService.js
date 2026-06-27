@@ -3,10 +3,12 @@ import fs from "fs";
 import path from "path";
 
 let driveInstance = null;
+let isInitialized = false;
 
 export function getDriveInstance() {
-  if (driveInstance) return driveInstance;
+  if (isInitialized) return driveInstance;
 
+  isInitialized = true;
   try {
     let auth;
     
@@ -46,6 +48,7 @@ export function getDriveInstance() {
       throw error;
     }
     console.warn("Drive API Auth failed or not configured, running in Local Development Mode:", error.message);
+    driveInstance = null; // Set explicitly to null
     return null; // Return null to indicate local dev fallback
   }
 }
